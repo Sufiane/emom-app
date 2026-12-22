@@ -13,6 +13,7 @@ countdown, and a boxing-style bell on every round.
 - Adjustable warning lead (5–15 s) with a ring alert, tic-toc countdown, and round bell
 - All sounds are synthesized with the Web Audio API and scheduled on the audio clock
   (no audio files, no timing drift)
+- Random beeps timer: set a total, a minimum gap and a minimum beep count; beeps fire at random moments (e.g. one burpee per beep). Run-only for now
 - Run instantly as a **guest**, or create an account to **save and reuse** workouts
 - Works fully offline after first load; installable to the home screen
 

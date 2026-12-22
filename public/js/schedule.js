@@ -13,7 +13,7 @@ export function pyramidTotalSeconds(workout) {
 }
 
 export function workoutTotalSeconds(workout) {
-  if (workout.type === 'random') {
+  if (workout.type === 'random' || workout.type === 'beeps') {
     return workout.total_sec;
   }
 

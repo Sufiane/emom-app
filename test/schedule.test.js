@@ -35,6 +35,12 @@ describe('workoutTotalSeconds', () => {
     });
   });
 
+  describe('when the workout is beeps', () => {
+    it('returns total_sec', () => {
+      assert.equal(workoutTotalSeconds({ type: 'beeps', total_sec: 300 }), 300);
+    });
+  });
+
   describe('when the workout is timed', () => {
     it('uses the interval formula', () => {
       assert.equal(workoutTotalSeconds({ type: 'intervals', rounds: 8, work_sec: 20, rest_sec: 10 }), 230);

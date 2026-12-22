@@ -7,6 +7,7 @@
 
 import { createPlayback } from './playback.js';
 import { stepsOf } from './pyramids.js';
+import { beepsHeard, generateBeepSchedule } from './random-beeps.js';
 import { generateBurstSchedule, segmentsFromBursts } from './random-hiit.js';
 import { workoutTotalSeconds } from './schedule.js';
 
@@ -188,6 +189,22 @@ function playRestCue(ctx, time) {
   }
 }
 
+function playRandomBeep(ctx, time) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = 'square';
+  osc.frequency.value = 1500;
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(0.6, time + 0.004);
+  gain.gain.setValueAtTime(0.6, time + 0.22);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.3);
+
+  osc.connect(gain).connect(masterBus(ctx));
+  osc.start(time);
+  osc.stop(time + 0.34);
+}
+
 const BURST_START_NOTES = [
   { freq: 660, offset: 0, length: 0.1 },
   { freq: 880, offset: 0.11, length: 0.1 },
@@ -290,7 +307,8 @@ const CUE_PLAYERS = {
   tickTock: (ctx, time, high) => playTickTock(ctx, time, high),
   restCue: (ctx, time) => playRestCue(ctx, time),
   burstStart: (ctx, time) => playBurstStartCue(ctx, time),
-  burstEnd: (ctx, time) => playBurstEndCue(ctx, time)
+  burstEnd: (ctx, time) => playBurstEndCue(ctx, time),
+  randomBeep: (ctx, time) => playRandomBeep(ctx, time)
 };
 
 // MessageChannel is not subject to the timer throttling that background
@@ -325,6 +343,7 @@ export class WorkoutTimer {
     this.stopped = false;
     this.segments = [];
     this.cues = [];
+    this.beepTimes = [];
     this.rendering = null;
   }
 
@@ -364,7 +383,25 @@ export class WorkoutTimer {
     return segments;
   }
 
+  buildBeepSegments() {
+    const { total_sec, min_interval_sec, min_beeps } = this.workout;
+    const offsets = generateBeepSchedule({
+      totalSec: total_sec,
+      minIntervalSec: min_interval_sec,
+      minBeeps: min_beeps,
+      random: this.random
+    });
+
+    this.beepTimes = offsets.map((offset) => this.startTime + offset);
+
+    return [{ kind: 'work', round: 1, start: this.startTime, end: this.startTime + total_sec }];
+  }
+
   buildSegments() {
+    if (this.workout.type === 'beeps') {
+      return this.buildBeepSegments();
+    }
+
     if (this.workout.type === 'pyramids') {
       return this.buildPyramidSegments();
     }
@@ -587,7 +624,9 @@ export class WorkoutTimer {
       cues.push({ kind: 'countBeep', time: PREROLL_LEAD + n });
     }
 
-    if (this.workout.type === 'random') {
+    if (this.workout.type === 'beeps') {
+      this.addBeepCues(cues);
+    } else if (this.workout.type === 'random') {
       this.addRandomCues(cues);
     } else {
       cues.push({ kind: 'bell', time: this.startTime });
@@ -619,6 +658,18 @@ export class WorkoutTimer {
     } else {
       cues.push({ kind: 'restCue', time: seg.end });
     }
+  }
+
+  addBeepCues(cues) {
+    const finish = this.segments[0].end;
+
+    cues.push({ kind: 'bell', time: this.startTime });
+
+    for (const time of this.beepTimes) {
+      cues.push({ kind: 'randomBeep', time });
+    }
+
+    cues.push({ kind: 'bell', time: finish }, { kind: 'bell', time: finish + FINAL_BELL_GAP });
   }
 
   addRandomCues(cues) {
@@ -661,7 +712,8 @@ export class WorkoutTimer {
           totalRounds: this.totalRounds,
           remainingPhase: 0,
           remainingTotal: 0,
-          progress: 1
+          progress: 1,
+          beeps: this.beepTimes.length
         });
         this.finish();
 
@@ -686,7 +738,8 @@ export class WorkoutTimer {
           ? null
           : current.end - nowTime,
         remainingTotal: total - elapsed,
-        progress: Math.min(1, Math.max(0, elapsed / total))
+        progress: Math.min(1, Math.max(0, elapsed / total)),
+        beeps: beepsHeard(this.beepTimes, nowTime)
       });
 
       this.rafId = requestAnimationFrame(tick);
