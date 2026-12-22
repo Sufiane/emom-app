@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { getMixWithMusic, isIos, setMixWithMusic } from './audio-prefs.js';
 import { MAX_WORK_SEC, MIN_LAYERS, MIN_WORK_SEC, stepsOf, validatePyramid } from './pyramids.js';
+import { maxBeeps, validateBeepsConfig } from './random-beeps.js';
 import { maxBursts, validateRandomConfig } from './random-hiit.js';
 import { formatClock, formatTotalOrPlaceholder, intervalTotalSeconds, pyramidTotalSeconds, workoutTotalSeconds } from './schedule.js';
 import { WorkoutTimer } from './timer.js';
@@ -24,7 +25,7 @@ function applyChrome() {
   byId('learn').classList.toggle('hidden', loggedIn);
 }
 
-const TYPE_LABELS = { emom: 'EMOM', intervals: 'Intervals', random: 'Random HIIT', pyramids: 'Pyramids' };
+const TYPE_LABELS = { emom: 'EMOM', intervals: 'Intervals', random: 'Random HIIT', pyramids: 'Pyramids', beeps: 'Random beeps' };
 
 // ---- Auth ----
 
@@ -179,7 +180,42 @@ function randomEngineConfig(config) {
   };
 }
 
+const beepsTotalMinInput = byId('w-beeps-total-min');
+const beepsIntervalInput = byId('w-beeps-interval');
+const beepsMinInput = byId('w-beeps-min');
+
+function beepsWorkout() {
+  return {
+    type: 'beeps',
+    name: byId('w-name').value.trim() || 'Workout',
+    total_sec: Math.round(Number(beepsTotalMinInput.value) * 60),
+    min_interval_sec: Number(beepsIntervalInput.value),
+    min_beeps: Number(beepsMinInput.value)
+  };
+}
+
+function beepsEngineConfig(workout) {
+  return {
+    totalSec: workout.total_sec,
+    minIntervalSec: workout.min_interval_sec,
+    minBeeps: workout.min_beeps
+  };
+}
+
+function beepsErrorMessage(code, workout) {
+  if (code === 'beeps_infeasible') {
+    const needed = workout.min_beeps * workout.min_interval_sec;
+
+    return `${workout.min_beeps} beeps at least ${workout.min_interval_sec}s apart need ${needed}s, but the total is only ${workout.total_sec}s`;
+  }
+
+  return errorMessage(code);
+}
+
 const ERROR_MESSAGES = {
+  total_out_of_range: 'Total time must be between 10 seconds and 60 minutes',
+  interval_out_of_range: 'Minimum interval must be between 2 and 600 seconds',
+  beeps_out_of_range: 'Minimum beeps must be between 1 and 300',
   name_required: 'Enter a workout name',
   name_too_long: 'Workout name is too long',
   type_invalid: 'Choose a valid workout type',
@@ -272,7 +308,7 @@ function setType(type) {
     setSectionActive(element, !element.dataset.except.split(' ').includes(type));
   }
 
-  const runOnly = !loggedIn;
+  const runOnly = !loggedIn || type === 'beeps';
 
   byId('form-submit').textContent = runOnly ? 'Start' : 'Save';
   byId('w-name').required = !runOnly;
@@ -426,6 +462,12 @@ function updateFormDerived() {
 
   byId('w-bursts').textContent = validateRandomConfig(config) == null ? String(maxBursts(config)) : '0';
 
+  const beeps = beepsWorkout();
+
+  byId('w-beeps-max').textContent = Number.isInteger(beeps.total_sec) && beeps.min_interval_sec > 0
+    ? String(maxBeeps(beepsEngineConfig(beeps)))
+    : '0';
+
   byId('w-lead-out').textContent = leadInput.value;
   leadInput.setAttribute('aria-valuetext', `${leadInput.value} seconds`);
 
@@ -447,7 +489,7 @@ function updateFormDerived() {
   byId('w-total').textContent = formatClock(total);
 }
 
-for (const input of [intervalInput, roundsInput, leadInput, workInput, restInput, totalMinInput, minRestInput, burstMinInput, burstMaxInput, pyramidRestInput]) {
+for (const input of [intervalInput, roundsInput, leadInput, workInput, restInput, totalMinInput, minRestInput, burstMinInput, burstMaxInput, pyramidRestInput, beepsTotalMinInput, beepsIntervalInput, beepsMinInput]) {
   input.addEventListener('input', updateFormDerived);
 }
 
@@ -520,6 +562,21 @@ workoutForm.addEventListener('submit', async (event) => {
     }
 
     await saveWorkout({ name: randomName, type: 'random', ...config });
+
+    return;
+  }
+
+  if (currentType === 'beeps') {
+    const beeps = beepsWorkout();
+    const code = validateBeepsConfig(beepsEngineConfig(beeps));
+
+    if (code != null) {
+      formError.textContent = beepsErrorMessage(code, beeps);
+
+      return;
+    }
+
+    openRunner(beeps);
 
     return;
   }
@@ -684,6 +741,10 @@ function phaseLabel(workout, phase, round) {
 }
 
 function runnerSummary(workout) {
+  if (workout.type === 'beeps') {
+    return `Random beeps · ${formatClock(workout.total_sec)} · min ${workout.min_beeps} beeps`;
+  }
+
   if (workout.type === 'random') {
     return `Random HIIT · ${formatClock(workout.total_sec)} · bursts ${workout.burst_min_sec}-${workout.burst_max_sec}s`;
   }
@@ -696,7 +757,7 @@ function runnerSummary(workout) {
 }
 
 function initialClockSeconds(workout) {
-  if (workout.type === 'random') {
+  if (workout.type === 'random' || workout.type === 'beeps') {
     return workout.total_sec;
   }
 
@@ -721,7 +782,7 @@ async function openRunner(workout) {
   stopTimer();
   byId('run-name').textContent = runnerHeading(workout);
   byId('run-time').textContent = formatClock(initialClockSeconds(workout));
-  byId('run-rounds').textContent = workout.type === 'random' ? 'Ready' : phaseLabel(workout, 'work', 1);
+  byId('run-rounds').textContent = workout.type === 'random' || workout.type === 'beeps' ? 'Ready' : phaseLabel(workout, 'work', 1);
   byId('run-total').textContent = `Total ${formatClock(workoutTotalSeconds(workout))}`;
   runnerSection.dataset.phase = 'work';
   runnerSection.dataset.state = 'idle';
@@ -756,6 +817,13 @@ function renderRandomUpdate(state) {
   byId('run-total').textContent = `Total remaining ${formatClock(state.remainingTotal)}`;
 }
 
+function renderBeepsUpdate(state, workout) {
+  runnerSection.dataset.phase = 'work';
+  byId('run-time').textContent = formatClock(state.remainingTotal);
+  byId('run-rounds').textContent = `Beeps · ${state.beeps}`;
+  byId('run-total').textContent = `Minimum ${workout.min_beeps}`;
+}
+
 function onRunUpdate(state) {
   setProgress(state.progress);
 
@@ -769,6 +837,12 @@ function onRunUpdate(state) {
   }
 
   const workout = JSON.parse(startBtn.dataset.workout);
+
+  if (workout.type === 'beeps') {
+    renderBeepsUpdate(state, workout);
+
+    return;
+  }
 
   if (workout.type === 'random') {
     renderRandomUpdate(state);
@@ -868,7 +942,7 @@ byId('run-back').addEventListener('click', () => {
   document.body.classList.remove('landscape-rotate');
   unlockOrientation();
 
-  if (loggedIn) {
+  if (loggedIn && JSON.parse(startBtn.dataset.workout).type !== 'beeps') {
     showView('list');
   } else {
     showView('form');

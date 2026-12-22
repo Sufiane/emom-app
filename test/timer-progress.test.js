@@ -13,6 +13,8 @@ const RANDOM = {
   warning_lead_sec: 3
 };
 
+const BEEPS = { type: 'beeps', name: 'Beeps', total_sec: 60, min_interval_sec: 10, min_beeps: 3 };
+
 let frames;
 let updates;
 const saved = {};
@@ -73,6 +75,57 @@ describe('WorkoutTimer progress', () => {
   describe('when the workout is random', () => {
     it('uses total_sec', () => {
       assert.equal(runAt(RANDOM, 30).progress, 0.25);
+    });
+  });
+});
+
+describe('WorkoutTimer beeps', () => {
+  beforeEach(() => {
+    frames = [];
+    updates = [];
+    define('requestAnimationFrame', (callback) => frames.push(callback));
+    define('cancelAnimationFrame', () => {});
+  });
+
+  afterEach(restore);
+
+  describe('when the beeps are fixed by a zero random source', () => {
+    function beepsAt(secondsIntoWorkout) {
+      const timer = new WorkoutTimer(BEEPS, (state) => updates.push(state), () => {}, () => 0, true);
+      timer.prepareSchedule();
+      timer.playback = { position: timer.startTime + secondsIntoWorkout };
+      timer.loop();
+      frames.pop()();
+
+      return updates.at(-1);
+    }
+
+    it('counts no beeps before the first', () => {
+      assert.equal(beepsAt(9).beeps, 0);
+    });
+
+    it('counts the beeps already played', () => {
+      assert.equal(beepsAt(25).beeps, 2);
+    });
+
+    it('reports the remaining total', () => {
+      assert.equal(beepsAt(20).remainingTotal, 40);
+    });
+
+    it('reports every beep once finished', () => {
+      assert.equal(beepsAt(500).beeps, 3);
+    });
+  });
+
+  describe('when the cues are built', () => {
+    it('adds one beep cue per scheduled beep and the opening and closing bells', () => {
+      const timer = new WorkoutTimer(BEEPS, () => {}, () => {}, () => 0, true);
+      timer.prepareSchedule();
+      const kinds = timer.cues.map((cue) => cue.kind);
+
+      assert.equal(kinds.filter((kind) => kind === 'randomBeep').length, timer.beepTimes.length);
+      assert.equal(kinds.filter((kind) => kind === 'bell').length, 3);
+      assert.equal(kinds.filter((kind) => kind === 'warning').length, 0);
     });
   });
 });

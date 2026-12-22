@@ -75,6 +75,7 @@
         <button type="button" class="type-opt" data-type="intervals">Intervals</button>
         <button type="button" class="type-opt" data-type="random">Random HIIT</button>
         <button type="button" class="type-opt" data-type="pyramids">Pyramids</button>
+        <button type="button" class="type-opt" data-type="beeps">Beeps</button>
       </div>
 
       <form id="workout-form">
@@ -123,12 +124,19 @@
           <p id="w-pyramid-preview" class="muted" aria-live="polite"></p>
         </div>
 
-        <label data-except="random pyramids">Rounds<input type="number" id="w-rounds" min="1" max="120" value="10" required></label>
-        <label data-except="random">Warning lead: <span id="w-lead-out">10</span>s
+        <div class="type-fields hidden" data-for="beeps">
+          <label>Total minutes<input type="number" id="w-beeps-total-min" required min="0.5" max="60" step="0.5" value="5"></label>
+          <label>Minimum seconds between beeps<input type="number" id="w-beeps-interval" required min="2" max="600" value="10"></label>
+          <label>Minimum number of beeps<input type="number" id="w-beeps-min" required min="1" max="300" value="10"></label>
+          <p class="muted">Beeps fire at random moments. At most <span id="w-beeps-max">30</span> fit.</p>
+        </div>
+
+        <label data-except="random pyramids beeps">Rounds<input type="number" id="w-rounds" min="1" max="120" value="10" required></label>
+        <label data-except="random beeps">Warning lead: <span id="w-lead-out">10</span>s
           <input type="range" id="w-lead" min="3" max="15" value="10">
         </label>
 
-        <p class="muted" data-except="random">Total: <span id="w-total">10:00</span></p>
+        <p class="muted" data-except="random beeps">Total: <span id="w-total">10:00</span></p>
         <p id="form-error" class="error" role="alert"></p>
         <div class="row">
           <button type="submit" id="form-submit">Save</button>

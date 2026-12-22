@@ -1,4 +1,4 @@
-const CACHE = 'emom-shell-v12';
+const CACHE = 'emom-shell-v13';
 const SHELL = [
   '/',
   '/index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   '/js/playback.js',
   '/js/audio-prefs.js',
   '/js/random-hiit.js',
+  '/js/random-beeps.js',
   '/js/pyramids.js',
   '/js/schedule.js',
   '/manifest.webmanifest',
