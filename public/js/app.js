@@ -4,6 +4,8 @@ import { MAX_WORK_SEC, MIN_LAYERS, MIN_WORK_SEC, stepsOf, validatePyramid } from
 import { maxBeeps, validateBeepsConfig } from './random-beeps.js';
 import { maxBursts, validateRandomConfig } from './random-hiit.js';
 import { formatClock, formatTotalOrPlaceholder, intervalTotalSeconds, pyramidTotalSeconds, workoutTotalSeconds } from './schedule.js';
+import { mountStepper } from './stepper.js';
+import { timelineSegments } from './timeline.js';
 import { WorkoutTimer } from './timer.js';
 
 const byId = (id) => document.getElementById(id);
@@ -24,6 +26,14 @@ function applyChrome() {
   byId('guest-banner').classList.toggle('hidden', loggedIn);
   byId('learn').classList.toggle('hidden', loggedIn);
 }
+
+const TYPE_DESCRIPTIONS = {
+  emom: 'Start a set at the top of every interval and rest for whatever time is left.',
+  intervals: 'Alternating high-intensity work and recovery periods.',
+  random: 'Random work bursts separated by rest, so you never know when the next one starts.',
+  pyramids: 'Work builds up layer by layer to a peak, then back down.',
+  beeps: 'Beeps fire at random moments. Stay alert for the next one.'
+};
 
 const TYPE_LABELS = { emom: 'EMOM', intervals: 'Intervals', random: 'Random HIIT', pyramids: 'Pyramids', beeps: 'Random beeps' };
 
@@ -151,6 +161,10 @@ const workoutForm = byId('workout-form');
 const formError = byId('form-error');
 let editingId = null;
 let currentType = 'emom';
+
+for (const stepperBox of document.querySelectorAll('#view-form .stepper')) {
+  mountStepper(stepperBox, stepperBox.closest('.field').querySelector('.field-label').firstChild.textContent.trim().toLowerCase());
+}
 
 const intervalInput = byId('w-interval');
 const roundsInput = byId('w-rounds');
@@ -297,8 +311,16 @@ function setType(type) {
   currentType = type;
 
   for (const opt of document.querySelectorAll('.type-opt')) {
-    opt.setAttribute('aria-selected', String(opt.dataset.type === type));
+    const selected = opt.dataset.type === type;
+
+    opt.setAttribute('aria-selected', String(selected));
+
+    if (selected) {
+      opt.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
   }
+
+  byId('type-desc').textContent = TYPE_DESCRIPTIONS[type];
 
   for (const group of document.querySelectorAll('.type-fields')) {
     setSectionActive(group, group.dataset.for === type);
@@ -312,6 +334,7 @@ function setType(type) {
 
   byId('form-submit').textContent = runOnly ? 'Start' : 'Save';
   byId('w-name').required = !runOnly;
+  setSectionActive(byId('w-name-field'), !runOnly);
 
   if (type === 'pyramids') {
     syncLayerRows();
@@ -344,6 +367,7 @@ for (const presetBtn of document.querySelectorAll('[data-preset]')) {
 const DEFAULT_PYRAMID_LAYERS = [20, 30, 40];
 const DEFAULT_PYRAMID_REST_SEC = 15;
 const PYRAMID_LAYER_STEP_SEC = 10;
+const PYRAMID_STEPPER_STEP_SEC = 5;
 const layerList = byId('pyramid-layers');
 const pyramidRestInput = byId('w-pyramid-rest');
 let pyramidMode = 'normal';
@@ -375,7 +399,10 @@ function syncLayerRows() {
 
     row.querySelector('input').setAttribute('aria-label', `Layer ${number} work seconds`);
 
-    const remove = row.querySelector('button');
+    const [lower, higher, remove] = row.querySelectorAll('button');
+
+    lower.setAttribute('aria-label', `Decrease layer ${number}`);
+    higher.setAttribute('aria-label', `Increase layer ${number}`);
 
     remove.setAttribute('aria-label', `Remove layer ${number}`);
     remove.disabled = rows.length <= MIN_LAYERS;
@@ -384,6 +411,7 @@ function syncLayerRows() {
 
 function addLayerRow(value) {
   const row = document.createElement('div');
+  const stepperBox = document.createElement('div');
   const input = document.createElement('input');
   const remove = button('Remove', () => {
     row.remove();
@@ -397,8 +425,12 @@ function addLayerRow(value) {
   input.min = String(MIN_WORK_SEC);
   input.max = String(MAX_WORK_SEC);
   input.value = String(value);
+  input.dataset.step = String(PYRAMID_STEPPER_STEP_SEC);
   input.addEventListener('input', updateFormDerived);
-  row.append(input, remove);
+  stepperBox.className = 'stepper';
+  stepperBox.append(input);
+  mountStepper(stepperBox, `layer ${layerList.children.length + 1}`);
+  row.append(stepperBox, remove);
   layerList.appendChild(row);
   syncLayerRows();
 }
@@ -455,6 +487,33 @@ function updatePyramidDerived() {
 
   byId('w-pyramid-preview').textContent = pyramidPreview(workout);
   byId('w-total').textContent = formatTotalOrPlaceholder(pyramidTotalSeconds(workout));
+  renderTimeline(workout);
+}
+
+function renderTimeline(workout) {
+  const segments = timelineSegments(workout);
+  const timeline = byId('timeline');
+
+  timeline.replaceChildren(...segments.map((segment) => {
+    const bar = document.createElement('span');
+
+    bar.className = `seg seg-${segment.kind}`;
+    bar.style.flexGrow = String(segment.sec);
+
+    return bar;
+  }));
+  timeline.classList.toggle('hidden', segments.length === 0);
+  byId('total-legend').classList.toggle('hidden', segments.length === 0);
+}
+
+function currentTimedWorkout() {
+  const rounds = Number(roundsInput.value) || 0;
+
+  if (currentType === 'intervals') {
+    return { type: 'intervals', rounds, work_sec: Number(workInput.value) || 0, rest_sec: Number(restInput.value) || 0 };
+  }
+
+  return { type: 'emom', rounds, work_sec: Number(intervalInput.value), rest_sec: 0 };
 }
 
 function updateFormDerived() {
@@ -477,16 +536,24 @@ function updateFormDerived() {
     return;
   }
 
-  const rounds = Number(roundsInput.value) || 0;
-  const total = currentType === 'intervals'
-    ? intervalTotalSeconds({
-      rounds,
-      work_sec: Number(workInput.value) || 0,
-      rest_sec: Number(restInput.value) || 0
-    })
-    : rounds * Number(intervalInput.value);
+  if (currentType === 'random') {
+    byId('w-total').textContent = formatTotalOrPlaceholder(randomConfig().total_sec);
+    renderTimeline({ type: 'random' });
 
-  byId('w-total').textContent = formatClock(total);
+    return;
+  }
+
+  if (currentType === 'beeps') {
+    byId('w-total').textContent = formatTotalOrPlaceholder(beepsWorkout().total_sec);
+    renderTimeline({ type: 'beeps' });
+
+    return;
+  }
+
+  const timed = currentTimedWorkout();
+
+  byId('w-total').textContent = formatClock(intervalTotalSeconds(timed));
+  renderTimeline(timed);
 }
 
 for (const input of [intervalInput, roundsInput, leadInput, workInput, restInput, totalMinInput, minRestInput, burstMinInput, burstMaxInput, pyramidRestInput, beepsTotalMinInput, beepsIntervalInput, beepsMinInput]) {

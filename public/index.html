@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1a1108">
+  <meta name="theme-color" content="#141312">
 
   <title>EMOM Timer — Free Interval Workout Timer with Round Bell</title>
   <meta name="description" content="A free EMOM and interval workout timer. Set your interval and rounds, get a warning ring and a boxing-style bell each round. Works offline, installable, no signup required.">
@@ -70,42 +70,65 @@
     <section id="view-form" class="view hidden">
       <h2 id="form-title">New workout</h2>
 
-      <div class="type-picker" role="tablist" aria-label="Workout type">
-        <button type="button" class="type-opt" data-type="emom" aria-selected="true">EMOM</button>
-        <button type="button" class="type-opt" data-type="intervals">Intervals</button>
-        <button type="button" class="type-opt" data-type="random">Random HIIT</button>
-        <button type="button" class="type-opt" data-type="pyramids">Pyramids</button>
-        <button type="button" class="type-opt" data-type="beeps">Beeps</button>
+      <div class="chip-row" role="tablist" aria-label="Workout type">
+        <button type="button" class="type-opt" role="tab" data-type="emom" aria-selected="true">EMOM</button>
+        <button type="button" class="type-opt" role="tab" data-type="intervals" aria-selected="false">Intervals</button>
+        <button type="button" class="type-opt" role="tab" data-type="random" aria-selected="false">Random HIIT</button>
+        <button type="button" class="type-opt" role="tab" data-type="pyramids" aria-selected="false">Pyramids</button>
+        <button type="button" class="type-opt" role="tab" data-type="beeps" aria-selected="false">Beeps</button>
       </div>
+      <p id="type-desc" class="type-desc" aria-live="polite"></p>
 
       <form id="workout-form">
-        <label>Name<input type="text" id="w-name" required></label>
+        <div id="w-name-field" class="field">
+          <label for="w-name" class="field-label">Name</label>
+          <input type="text" id="w-name" required>
+        </div>
 
         <div class="type-fields" data-for="emom">
-          <label>Interval length
-            <select id="w-interval">
+          <div class="field">
+            <label for="w-interval" class="field-label">Interval length</label>
+            <div class="stepper"><select id="w-interval">
               <option value="30">30 seconds</option>
               <option value="60" selected>1 minute</option>
               <option value="90">90 seconds</option>
               <option value="120">2 minutes</option>
-            </select>
-          </label>
+            </select></div>
+          </div>
         </div>
 
         <div class="type-fields hidden" data-for="intervals">
           <div class="presets">
-            <button type="button" class="secondary" data-preset="tabata">Tabata 20/10 ×8</button>
-            <button type="button" class="secondary" data-preset="hiit">HIIT 30/15 ×10</button>
+            <button type="button" class="chip" data-preset="tabata">Tabata 20/10 ×8</button>
+            <button type="button" class="chip" data-preset="hiit">HIIT 30/15 ×10</button>
           </div>
-          <label>Work seconds<input type="number" id="w-work" min="5" max="600" value="40"></label>
-          <label>Rest seconds<input type="number" id="w-rest" min="1" max="600" value="20"></label>
+          <div class="field">
+            <label for="w-work" class="field-label">Work <span class="unit">sec</span></label>
+            <div class="stepper"><input type="number" id="w-work" inputmode="numeric" min="5" max="600" data-step="5" value="40"></div>
+          </div>
+          <div class="field">
+            <label for="w-rest" class="field-label">Rest <span class="unit">sec</span></label>
+            <div class="stepper"><input type="number" id="w-rest" inputmode="numeric" min="1" max="600" data-step="5" value="20"></div>
+          </div>
         </div>
 
         <div class="type-fields hidden" data-for="random">
-          <label>Total minutes<input type="number" id="w-total-min" required min="1" max="60" step="0.5" value="2"></label>
-          <label>Minimum rest seconds<input type="number" id="w-min-rest" required min="5" max="120" value="15"></label>
-          <label>Shortest burst seconds<input type="number" id="w-burst-min" required min="5" max="120" value="15"></label>
-          <label>Longest burst seconds<input type="number" id="w-burst-max" required min="5" max="120" value="30"></label>
+          <div class="field">
+            <label for="w-total-min" class="field-label">Total <span class="unit">min</span></label>
+            <div class="stepper"><input type="number" id="w-total-min" required inputmode="decimal" min="1" max="60" step="0.5" data-step="0.5" value="2"></div>
+          </div>
+          <div class="field">
+            <label for="w-min-rest" class="field-label">Minimum rest <span class="unit">sec</span></label>
+            <div class="stepper"><input type="number" id="w-min-rest" required inputmode="numeric" min="5" max="120" data-step="5" value="15"></div>
+          </div>
+          <div class="field">
+            <label for="w-burst-min" class="field-label">Shortest burst <span class="unit">sec</span></label>
+            <div class="stepper"><input type="number" id="w-burst-min" required inputmode="numeric" min="5" max="120" data-step="5" value="15"></div>
+          </div>
+          <div class="field">
+            <label for="w-burst-max" class="field-label">Longest burst <span class="unit">sec</span></label>
+            <div class="stepper"><input type="number" id="w-burst-max" required inputmode="numeric" min="5" max="120" data-step="5" value="30"></div>
+          </div>
           <p class="muted">Up to <span id="w-bursts">3</span> bursts</p>
         </div>
 
@@ -118,29 +141,59 @@
           <fieldset class="layers">
             <legend>Layers (work seconds, shortest to peak)</legend>
             <div id="pyramid-layers"></div>
-            <button type="button" id="pyramid-add" class="secondary">Add layer</button>
+            <button type="button" id="pyramid-add" class="chip">Add layer</button>
           </fieldset>
-          <label id="pyramid-rest-field" class="hidden">Rest seconds (every step)<input type="number" id="w-pyramid-rest" min="1" max="595" value="10"></label>
+          <div id="pyramid-rest-field" class="field hidden">
+            <label for="w-pyramid-rest" class="field-label">Rest <span class="unit">sec, every step</span></label>
+            <div class="stepper"><input type="number" id="w-pyramid-rest" inputmode="numeric" min="1" max="595" data-step="5" value="10"></div>
+          </div>
           <p id="w-pyramid-preview" class="muted" aria-live="polite"></p>
         </div>
 
         <div class="type-fields hidden" data-for="beeps">
-          <label>Total minutes<input type="number" id="w-beeps-total-min" required min="0.5" max="60" step="0.5" value="5"></label>
-          <label>Minimum seconds between beeps<input type="number" id="w-beeps-interval" required min="2" max="600" value="10"></label>
-          <label>Minimum number of beeps<input type="number" id="w-beeps-min" required min="1" max="300" value="10"></label>
+          <div class="field">
+            <label for="w-beeps-total-min" class="field-label">Total <span class="unit">min</span></label>
+            <div class="stepper"><input type="number" id="w-beeps-total-min" required inputmode="decimal" min="0.5" max="60" step="0.5" data-step="0.5" value="5"></div>
+          </div>
+          <div class="field">
+            <label for="w-beeps-interval" class="field-label">Min. gap between beeps <span class="unit">sec</span></label>
+            <div class="stepper"><input type="number" id="w-beeps-interval" required inputmode="numeric" min="2" max="600" data-step="1" value="10"></div>
+          </div>
+          <div class="field">
+            <label for="w-beeps-min" class="field-label">Minimum beeps</label>
+            <div class="stepper"><input type="number" id="w-beeps-min" required inputmode="numeric" min="1" max="300" data-step="1" value="10"></div>
+          </div>
           <p class="muted">Beeps fire at random moments. At most <span id="w-beeps-max">30</span> fit.</p>
         </div>
 
-        <label data-except="random pyramids beeps">Rounds<input type="number" id="w-rounds" min="1" max="120" value="10" required></label>
-        <label data-except="random beeps">Warning lead: <span id="w-lead-out">10</span>s
-          <input type="range" id="w-lead" min="3" max="15" value="10">
-        </label>
+        <div class="field" data-except="random pyramids beeps">
+          <label for="w-rounds" class="field-label">Rounds</label>
+          <div class="stepper"><input type="number" id="w-rounds" inputmode="numeric" min="1" max="120" data-step="1" value="10" required></div>
+        </div>
 
-        <p class="muted" data-except="random beeps">Total: <span id="w-total">10:00</span></p>
+        <div class="field" data-except="random beeps">
+          <label for="w-lead" class="field-label">Warning lead <span class="unit"><span id="w-lead-out">10</span> sec</span></label>
+          <input type="range" id="w-lead" min="3" max="15" value="10">
+        </div>
+
+        <div class="total-card" id="total-card">
+          <div class="total-head">
+            <div>
+              <p class="field-label">Total time</p>
+              <p class="total-time" id="w-total">10:00</p>
+            </div>
+            <div class="legend" id="total-legend" aria-hidden="true">
+              <span class="legend-work">Work</span>
+              <span class="legend-rest">Rest</span>
+            </div>
+          </div>
+          <div id="timeline" class="timeline" aria-hidden="true"></div>
+        </div>
+
         <p id="form-error" class="error" role="alert"></p>
-        <div class="row">
-          <button type="submit" id="form-submit">Save</button>
+        <div class="action-bar">
           <button type="button" id="form-cancel" class="secondary">Cancel</button>
+          <button type="submit" id="form-submit">Save</button>
         </div>
       </form>
     </section>
