@@ -86,7 +86,7 @@ function playStrike(ctx, time, destination) {
   source.stop(time + 0.05);
 }
 
-function playBell(ctx, time) {
+export function playBell(ctx, time) {
   const bus = masterBus(ctx);
   const master = ctx.createGain();
   master.gain.value = 1.0;

@@ -1,11 +1,14 @@
 import { api } from './api.js';
+import { playTestBell } from './audio-test.js';
 import { getMixWithMusic, isIos, setMixWithMusic } from './audio-prefs.js';
+import { loadLastSettings, saveLastSettings } from './last-settings.js';
 import { MAX_WORK_SEC, MIN_LAYERS, MIN_WORK_SEC, stepsOf, validatePyramid } from './pyramids.js';
 import { maxBeeps, validateBeepsConfig } from './random-beeps.js';
 import { maxBursts, validateRandomConfig } from './random-hiit.js';
 import { formatClock, formatTotalOrPlaceholder, intervalTotalSeconds, pyramidTotalSeconds, workoutTotalSeconds } from './schedule.js';
 import { mountStepper } from './stepper.js';
 import { timelineSegments } from './timeline.js';
+import { commitPendingToast, showUndoToast } from './undo-toast.js';
 import { WorkoutTimer } from './timer.js';
 
 const byId = (id) => document.getElementById(id);
@@ -79,6 +82,7 @@ byId('guest-link').addEventListener('click', () => showGuestHome());
 // ---- Workout list ----
 
 async function renderList() {
+  await commitPendingToast();
   const { workouts } = await api.listWorkouts();
   const list = byId('workout-list');
 
@@ -108,23 +112,93 @@ function workoutItem(workout) {
   }
 
   const item = document.createElement('li');
-  const info = document.createElement('div');
+  const run = document.createElement('button');
+  const badge = document.createElement('span');
+  const info = document.createElement('span');
+  const name = document.createElement('strong');
+  const detail = document.createElement('span');
 
-  info.innerHTML = `<strong>${escapeHtml(workout.name)}</strong>` +
-    `<span class="muted"> · ${typeLabel} · ${summary}</span>`;
+  item.className = 'workout-card';
+  run.type = 'button';
+  run.className = 'card-run';
+  run.setAttribute('aria-label', `Run ${workout.name}`);
+  run.addEventListener('click', () => openRunner(workout));
+  badge.className = 'type-badge';
+  badge.dataset.type = workout.type;
+  badge.textContent = typeLabel;
+  info.className = 'card-info';
+  name.textContent = workout.name;
+  detail.className = 'muted';
+  detail.textContent = summary;
+  info.append(name, detail);
+  run.append(badge, info);
 
-  const actions = document.createElement('div');
-  actions.className = 'row';
-  actions.append(
-    button('Run', () => openRunner(workout)),
-    button('Edit', () => openForm(workout), 'secondary'),
-    button('Delete', () => removeWorkout(workout.id), 'danger')
-  );
-
-  item.append(info, actions);
+  item.append(run, workoutMenu(workout, item));
 
   return item;
 }
+
+function workoutMenu(workout, item) {
+  const wrap = document.createElement('div');
+  const toggle = document.createElement('button');
+  const menu = document.createElement('div');
+
+  wrap.className = 'card-menu';
+  toggle.type = 'button';
+  toggle.className = 'menu-toggle secondary';
+  toggle.textContent = '⋯';
+  toggle.setAttribute('aria-label', `More actions for ${workout.name}`);
+  toggle.setAttribute('aria-haspopup', 'menu');
+  toggle.setAttribute('aria-expanded', 'false');
+  menu.className = 'menu-pop hidden';
+  menu.setAttribute('role', 'menu');
+
+  const close = () => {
+    menu.classList.add('hidden');
+    toggle.setAttribute('aria-expanded', 'false');
+  };
+
+  toggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+
+    const opening = menu.classList.contains('hidden');
+
+    closeMenus();
+    menu.classList.toggle('hidden', !opening);
+    toggle.setAttribute('aria-expanded', String(opening));
+  });
+  menu.close = close;
+
+  for (const [label, onClick, variant] of [
+    ['Edit', () => openForm(workout), ''],
+    ['Delete', () => removeWorkout(workout.id, item), 'danger']
+  ]) {
+    const entry = button(label, () => {
+      close();
+      onClick();
+    }, variant);
+
+    entry.setAttribute('role', 'menuitem');
+    menu.appendChild(entry);
+  }
+
+  wrap.append(toggle, menu);
+
+  return wrap;
+}
+
+function closeMenus() {
+  for (const menu of document.querySelectorAll('.menu-pop')) {
+    menu.close();
+  }
+}
+
+document.addEventListener('click', closeMenus);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    closeMenus();
+  }
+});
 
 function button(label, onClick, variant) {
   const element = document.createElement('button');
@@ -146,11 +220,31 @@ function escapeHtml(value) {
   return div.innerHTML;
 }
 
-async function removeWorkout(id) {
-  if (window.confirm('Delete this workout?')) {
-    await api.deleteWorkout(id);
-    await renderList();
-  }
+function syncListEmpty() {
+  const remaining = document.querySelectorAll('#workout-list li:not(.hidden)').length;
+
+  byId('list-empty').classList.toggle('hidden', remaining > 0);
+}
+
+function removeWorkout(id, item) {
+  item.classList.add('hidden');
+  syncListEmpty();
+  showUndoToast(byId('toast'), {
+    message: 'Workout deleted',
+    onUndo: () => {
+      item.classList.remove('hidden');
+      syncListEmpty();
+    },
+    onCommit: async () => {
+      try {
+        await api.deleteWorkout(id);
+        item.remove();
+      } catch {
+        item.classList.remove('hidden');
+        syncListEmpty();
+      }
+    }
+  });
 }
 
 byId('new-btn').addEventListener('click', () => openForm(null));
@@ -560,6 +654,72 @@ for (const input of [intervalInput, roundsInput, leadInput, workInput, restInput
   input.addEventListener('input', updateFormDerived);
 }
 
+function currentSettings() {
+  return {
+    type: currentType,
+    interval: Number(intervalInput.value),
+    rounds: Number(roundsInput.value),
+    lead: Number(leadInput.value),
+    work: Number(workInput.value),
+    rest: Number(restInput.value),
+    totalMin: Number(totalMinInput.value),
+    minRest: Number(minRestInput.value),
+    burstMin: Number(burstMinInput.value),
+    burstMax: Number(burstMaxInput.value),
+    pyramidMode,
+    pyramidRest: Number(pyramidRestInput.value),
+    layers: pyramidLayers(),
+    beepsTotalMin: Number(beepsTotalMinInput.value),
+    beepsInterval: Number(beepsIntervalInput.value),
+    beepsMin: Number(beepsMinInput.value)
+  };
+}
+
+function startGuestWorkout(workout) {
+  saveLastSettings(currentSettings());
+  openRunner(workout);
+}
+
+function applyLastSettings(settings) {
+  const fields = [
+    [intervalInput, settings.interval],
+    [roundsInput, settings.rounds],
+    [leadInput, settings.lead],
+    [workInput, settings.work],
+    [restInput, settings.rest],
+    [totalMinInput, settings.totalMin],
+    [minRestInput, settings.minRest],
+    [burstMinInput, settings.burstMin],
+    [burstMaxInput, settings.burstMax],
+    [pyramidRestInput, settings.pyramidRest],
+    [beepsTotalMinInput, settings.beepsTotalMin],
+    [beepsIntervalInput, settings.beepsInterval],
+    [beepsMinInput, settings.beepsMin]
+  ];
+
+  for (const [input, value] of fields) {
+    if (value == null) {
+      continue;
+    }
+
+    const previous = input.value;
+
+    input.value = String(value);
+
+    if (input.value === '') {
+      input.value = previous;
+    }
+  }
+
+  if (settings.pyramidMode != null) {
+    pyramidMode = settings.pyramidMode;
+  }
+
+  if (settings.layers != null) {
+    resetPyramidRows(settings.layers);
+  }
+}
+
 function openForm(workout) {
   editingId = workout ? workout.id : null;
   formError.textContent = '';
@@ -602,7 +762,13 @@ function openForm(workout) {
   burstMinInput.value = String(saved ? workout.burst_min_sec : 15);
   burstMaxInput.value = String(saved ? workout.burst_max_sec : 30);
 
-  setType(type);
+  const remembered = workout == null && !loggedIn ? loadLastSettings() : null;
+
+  if (remembered != null) {
+    applyLastSettings(remembered);
+  }
+
+  setType(remembered != null ? remembered.type : type);
   showView('form');
 }
 
@@ -623,7 +789,7 @@ workoutForm.addEventListener('submit', async (event) => {
     const randomName = byId('w-name').value.trim();
 
     if (!loggedIn) {
-      openRunner({ name: randomName || 'Workout', type: 'random', ...config });
+      startGuestWorkout({ name: randomName || 'Workout', type: 'random', ...config });
 
       return;
     }
@@ -643,7 +809,7 @@ workoutForm.addEventListener('submit', async (event) => {
       return;
     }
 
-    openRunner(beeps);
+    startGuestWorkout(beeps);
 
     return;
   }
@@ -659,7 +825,7 @@ workoutForm.addEventListener('submit', async (event) => {
     }
 
     if (!loggedIn) {
-      openRunner(pyramid);
+      startGuestWorkout(pyramid);
 
       return;
     }
@@ -695,7 +861,7 @@ workoutForm.addEventListener('submit', async (event) => {
       payload.name = 'Workout';
     }
 
-    openRunner(payload);
+    startGuestWorkout(payload);
 
     return;
   }
@@ -719,6 +885,12 @@ async function saveWorkout(payload) {
 }
 
 byId('form-cancel').addEventListener('click', () => showView('list'));
+
+byId('audio-test').addEventListener('click', () => {
+  byId('audio-test-hint').textContent = playTestBell()
+    ? 'Playing the bell. No sound? Check volume and the silent switch.'
+    : 'Audio is not supported in this browser.';
+});
 
 // ---- Runner ----
 

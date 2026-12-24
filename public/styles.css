@@ -226,6 +226,165 @@ li button {
   font-size: 0.85rem;
 }
 
+/* Saved-workout cards */
+li.workout-card {
+  position: relative;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding: 0;
+}
+
+.card-run {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 0.5rem 0.9rem 0.9rem;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+li .card-run {
+  padding: 0.9rem 0.5rem 0.9rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.card-info strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.type-badge {
+  flex: none;
+  min-width: 4.2rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--font-cond);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.type-badge[data-type="random"],
+.type-badge[data-type="beeps"],
+.type-badge[data-type="pyramids"] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.card-menu {
+  position: relative;
+  display: flex;
+}
+
+li .menu-toggle {
+  width: var(--control-h);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.menu-pop {
+  position: absolute;
+  top: calc(100% - 0.5rem);
+  right: 0.5rem;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 9rem;
+  padding: 0.35rem;
+  background: var(--surface-highest);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+.menu-pop.hidden {
+  display: none;
+}
+
+li .menu-pop button {
+  min-height: 44px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  text-align: left;
+  font-size: 1rem;
+}
+
+li .menu-pop button.danger {
+  color: var(--danger);
+}
+
+/* Undo toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: calc(100% - 2rem);
+  max-width: 440px;
+  transform: translateX(-50%);
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: var(--surface-highest);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+.toast.hidden {
+  display: none;
+}
+
+.toast span {
+  flex: 1;
+}
+
+.toast-undo {
+  background: transparent;
+  color: var(--warn);
+}
+
+.audio-test {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.audio-test p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 /* Workout-type chip row */
 .chip-row {
   display: flex;
