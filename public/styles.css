@@ -533,6 +533,7 @@ li button {
   text-align: center;
   position: relative;
   width: 100%;
+  padding-bottom: 7rem;
 }
 
 .runner-stack {
@@ -673,78 +674,153 @@ li button {
   display: none;
 }
 
-/* Action stack: one primary CTA per state, never two equal-weight peers. */
+/* Thumb-zone bar: big primary (Start / Pause / Resume) flanked by smaller
+   Back and Reset. Fixed to the bottom so it is reachable one-handed. */
 .runner-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
   display: flex;
-  flex-direction: column;
   align-items: stretch;
-  gap: 0.6rem;
-  width: 100%;
-  margin-top: 1.25rem;
+  gap: 0.75rem;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
 }
 
-.run-start,
-.run-reset {
-  min-height: var(--control-h-lg);
-  padding-inline: 1.5rem;
-  width: 100%;
+.run-start {
+  flex: 1;
+  min-height: 72px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-/* Start is the hero only when idle / finished. Hidden mid-workout — the
-   timer surface owns pause/resume. */
-#view-runner[data-state="running"] .run-start,
-#view-runner[data-state="paused"] .run-start {
-  display: none;
-}
-
-/* Reset is dormant until there's something to reset. Muted at rest so it
-   doesn't compete with the timer; turns danger only after first tap. */
-.run-reset {
-  background: transparent;
+.run-side {
+  flex: none;
+  min-width: 56px;
+  min-height: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0;
+  background: var(--surface);
   color: var(--muted);
   border: 1px solid var(--border);
+}
+
+.run-side:hover,
+.run-side:focus-visible {
+  color: var(--text);
+}
+
+.run-side.hidden {
+  display: none;
 }
 
 #view-runner[data-state="idle"] .run-reset {
   display: none;
 }
 
+.run-reset-label {
+  display: none;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 #run-reset[data-confirm="true"] {
+  min-width: 112px;
   background: var(--danger);
   color: var(--accent-ink);
   border-color: var(--danger);
 }
 
-/* Top-corner chrome — Back (left) and Rotate (right). Muted icon buttons
-   that sit out of the timer's way. */
-.runner-chrome {
-  position: fixed;
-  top: max(0.5rem, env(safe-area-inset-top));
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: transparent;
+#run-reset[data-confirm="true"] .run-reset-label {
+  display: inline;
+}
+
+#view-runner[data-phase="rest"] .run-start {
+  background: var(--warn);
+  color: #1a1100;
+}
+
+.run-next {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0.5rem 0 0;
+  font-family: var(--font-cond);
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--muted);
-  border: none;
-  border-radius: 50%;
-  z-index: 10;
 }
 
-.runner-chrome:hover,
-.runner-chrome:focus-visible {
-  color: var(--text);
+.run-next[hidden] {
+  display: none;
 }
 
-.runner-chrome-back {
-  left: max(0.5rem, env(safe-area-inset-left));
+.run-next[data-kind="rest"] {
+  color: var(--warn);
 }
 
-.runner-chrome-rotate {
-  right: max(0.5rem, env(safe-area-inset-right));
+.run-next[data-kind="work"] {
+  color: var(--accent);
+}
+
+/* Whole-screen phase tint behind the runner, plus a colour flash on phase
+   changes and in the last seconds of a phase. */
+#view-runner::before,
+.run-flash {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+#view-runner::before {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--phase-color, var(--accent)) 32%, var(--bg)), var(--bg) 65%);
+  transition: background 300ms ease-out;
+}
+
+#view-runner[data-phase="rest"] {
+  --phase-color: var(--warn);
+}
+
+#view-runner[data-state="paused"]::before {
+  opacity: 0.5;
+}
+
+.run-flash {
+  z-index: 5;
+  background: var(--phase-color, var(--accent));
+  opacity: 0;
+}
+
+.run-flash.active {
+  animation: run-flash 450ms ease-out;
+}
+
+.run-flash.active[data-kind="tick"] {
+  animation-duration: 350ms;
+}
+
+@keyframes run-flash {
+  from { opacity: 0.4; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-flash.active {
+    animation: none;
+  }
 }
 
 /* Phase: WORK keeps the off-white clock + oxblood round label; REST shifts
@@ -839,6 +915,7 @@ body[data-view="runner"] main {
 
   body[data-view="runner"] #view-runner {
     width: 100%;
+    padding-bottom: 4.5rem;
   }
 
   body[data-view="runner"] #run-name {
@@ -866,16 +943,9 @@ body[data-view="runner"] main {
     margin-top: 0.4rem;
   }
 
-  body[data-view="runner"] .runner-actions {
-    margin-top: 0.4rem;
-  }
-
   body[data-view="runner"] .run-start,
-  body[data-view="runner"] .run-reset {
-    min-height: 40px;
-    width: auto;
-    align-self: center;
-    padding-inline: 1.75rem;
+  body[data-view="runner"] .run-side {
+    min-height: 52px;
   }
 
   body[data-view="runner"] .run-hint,
@@ -907,6 +977,7 @@ body[data-view="runner"].landscape-rotate main {
 
 body[data-view="runner"].landscape-rotate #view-runner {
   width: 100%;
+  padding-bottom: 4.5rem;
 }
 
 body[data-view="runner"].landscape-rotate #run-name {
@@ -935,16 +1006,9 @@ body[data-view="runner"].landscape-rotate .run-progress {
   margin-top: 0.4rem;
 }
 
-body[data-view="runner"].landscape-rotate .runner-actions {
-  margin-top: 0.4rem;
-}
-
 body[data-view="runner"].landscape-rotate .run-start,
-body[data-view="runner"].landscape-rotate .run-reset {
-  min-height: 40px;
-  width: auto;
-  align-self: center;
-  padding-inline: 1.75rem;
+body[data-view="runner"].landscape-rotate .run-side {
+  min-height: 52px;
 }
 
 body[data-view="runner"].landscape-rotate .run-hint,

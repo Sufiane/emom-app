@@ -7,6 +7,7 @@
 
 import { createPlayback } from './playback.js';
 import { stepsOf } from './pyramids.js';
+import { nextPhaseOf, phaseFraction } from './run-state.js';
 import { beepsHeard, generateBeepSchedule } from './random-beeps.js';
 import { generateBurstSchedule, segmentsFromBursts } from './random-hiit.js';
 import { workoutTotalSeconds } from './schedule.js';
@@ -713,6 +714,8 @@ export class WorkoutTimer {
           remainingPhase: 0,
           remainingTotal: 0,
           progress: 1,
+          phaseProgress: 1,
+          next: null,
           beeps: this.beepTimes.length
         });
         this.finish();
@@ -721,24 +724,28 @@ export class WorkoutTimer {
       }
 
       const nowTime = this.playback.position;
-      let current = this.segments[this.segments.length - 1];
+      let index = this.segments.length - 1;
 
       for (let i = 0; i < this.segments.length; i++) {
         if (nowTime < this.segments[i].end) {
-          current = this.segments[i];
+          index = i;
           break;
         }
       }
+
+      const current = this.segments[index];
+      const progress = Math.min(1, Math.max(0, elapsed / total));
+      const phaseLengthHidden = this.workout.type === 'random' && current.kind === 'rest';
 
       this.onUpdate({
         phase: current.kind,
         round: current.round,
         totalRounds: this.totalRounds,
-        remainingPhase: this.workout.type === 'random' && current.kind === 'rest'
-          ? null
-          : current.end - nowTime,
+        remainingPhase: phaseLengthHidden ? null : current.end - nowTime,
         remainingTotal: total - elapsed,
-        progress: Math.min(1, Math.max(0, elapsed / total)),
+        progress,
+        phaseProgress: phaseLengthHidden ? progress : phaseFraction(current, nowTime),
+        next: nextPhaseOf(this.workout.type, this.segments, index),
         beeps: beepsHeard(this.beepTimes, nowTime)
       });
 
