@@ -190,6 +190,11 @@
           <div id="timeline" class="timeline" aria-hidden="true"></div>
         </div>
 
+        <div class="audio-test">
+          <button type="button" id="audio-test" class="secondary">Test bell</button>
+          <p id="audio-test-hint" class="muted" aria-live="polite">Check you can hear it before you start.</p>
+        </div>
+
         <p id="form-error" class="error" role="alert"></p>
         <div class="action-bar">
           <button type="button" id="form-cancel" class="secondary">Cancel</button>
@@ -287,6 +292,8 @@
     <h4>Does it work offline?</h4>
     <p>Yes. Once the page has loaded once, the timer runs without an internet connection.</p>
   </section>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <dialog id="signup-modal" class="modal-dialog" aria-labelledby="signup-modal-title">
     <h2 id="signup-modal-title">Nice work!</h2>
