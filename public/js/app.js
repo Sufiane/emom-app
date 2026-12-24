@@ -3,6 +3,7 @@ import { getMixWithMusic, isIos, setMixWithMusic } from './audio-prefs.js';
 import { MAX_WORK_SEC, MIN_LAYERS, MIN_WORK_SEC, stepsOf, validatePyramid } from './pyramids.js';
 import { maxBeeps, validateBeepsConfig } from './random-beeps.js';
 import { maxBursts, validateRandomConfig } from './random-hiit.js';
+import { flashFor, formatNext, hapticPattern } from './run-state.js';
 import { formatClock, formatTotalOrPlaceholder, intervalTotalSeconds, pyramidTotalSeconds, workoutTotalSeconds } from './schedule.js';
 import { mountStepper } from './stepper.js';
 import { timelineSegments } from './timeline.js';
@@ -852,16 +853,70 @@ async function openRunner(workout) {
   byId('run-rounds').textContent = workout.type === 'random' || workout.type === 'beeps' ? 'Ready' : phaseLabel(workout, 'work', 1);
   byId('run-total').textContent = `Total ${formatClock(workoutTotalSeconds(workout))}`;
   runnerSection.dataset.phase = 'work';
-  runnerSection.dataset.state = 'idle';
   setProgress(0);
-  startBtn.textContent = 'Start';
+  setRunState('idle');
+  resetRunFeedback();
   startBtn.dataset.workout = JSON.stringify(workout);
-  const resetBtn = byId('run-reset');
-  resetBtn.dataset.confirm = 'false';
-  resetBtn.textContent = 'Reset';
+  setResetConfirm(false);
   showView('runner');
   const locked = await lockLandscape();
   byId('run-rotate').classList.toggle('hidden', locked);
+}
+
+const START_LABELS = { idle: 'Start', running: 'Pause', paused: 'Resume', done: 'Run again' };
+
+function setRunState(state) {
+  runnerSection.dataset.state = state;
+  startBtn.textContent = START_LABELS[state];
+}
+
+let flashMemory = null;
+
+function resetRunFeedback() {
+  flashMemory = null;
+  byId('run-next').hidden = true;
+}
+
+function playFlash(kind) {
+  const flash = byId('run-flash');
+
+  flash.dataset.kind = kind;
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+}
+
+function vibrate(phase) {
+  const pattern = hapticPattern(phase);
+
+  if (pattern != null && typeof navigator.vibrate === 'function') {
+    navigator.vibrate(pattern);
+  }
+}
+
+function renderNext(state) {
+  const nextEl = byId('run-next');
+
+  nextEl.hidden = state.next == null;
+
+  if (state.next != null) {
+    nextEl.dataset.kind = state.next.kind;
+    nextEl.textContent = `Next: ${formatNext(state.next)}`;
+  }
+}
+
+function giveFeedback(state) {
+  const { current, flash } = flashFor(flashMemory, state);
+
+  flashMemory = current;
+
+  if (flash != null) {
+    playFlash(flash);
+  }
+
+  if (flash === 'change') {
+    vibrate(state.phase);
+  }
 }
 
 function setProgress(fraction) {
@@ -892,16 +947,21 @@ function renderBeepsUpdate(state, workout) {
 }
 
 function onRunUpdate(state) {
-  setProgress(state.progress);
+  setProgress(state.phaseProgress ?? 0);
 
   if (state.phase === 'countdown') {
+    giveFeedback(state);
     byId('run-time').textContent = String(state.count);
     byId('run-rounds').textContent = 'Get ready';
     byId('run-total').textContent = '';
     runnerSection.dataset.phase = 'countdown';
+    byId('run-next').hidden = true;
 
     return;
   }
+
+  renderNext(state);
+  giveFeedback(state);
 
   const workout = JSON.parse(startBtn.dataset.workout);
 
@@ -925,9 +985,10 @@ function onRunUpdate(state) {
 
 function onRunFinish() {
   releaseWakeLock();
-  startBtn.textContent = 'Run again';
-  runnerSection.dataset.state = 'done';
+  setRunState('done');
   setProgress(1);
+  byId('run-next').hidden = true;
+  vibrate('finish');
   byId('run-rounds').textContent = 'Finished';
 
   if (!loggedIn) {
@@ -953,7 +1014,9 @@ startBtn.addEventListener('click', () => {
     timer = new WorkoutTimer(workout, onRunUpdate, onRunFinish, Math.random, mixToggle.checked);
     timer.start();
     acquireWakeLock();
-    runnerSection.dataset.state = 'running';
+    setRunState('running');
+  } else if (state === 'running' || state === 'paused') {
+    togglePause();
   }
 });
 
@@ -963,11 +1026,11 @@ function togglePause() {
   if (state === 'running' && timer != null) {
     timer.pause();
     releaseWakeLock();
-    runnerSection.dataset.state = 'paused';
+    setRunState('paused');
   } else if (state === 'paused' && timer != null) {
     timer.resume();
     acquireWakeLock();
-    runnerSection.dataset.state = 'running';
+    setRunState('running');
   }
 }
 
@@ -981,22 +1044,21 @@ byId('run-time').addEventListener('keydown', (event) => {
 
 let resetConfirmTimer = null;
 
-byId('run-reset').addEventListener('click', () => {
+function setResetConfirm(confirming) {
   const btn = byId('run-reset');
 
-  if (btn.dataset.confirm === 'true') {
-    clearTimeout(resetConfirmTimer);
-    btn.dataset.confirm = 'false';
-    btn.textContent = 'Reset';
-    const workout = JSON.parse(startBtn.dataset.workout);
-    openRunner(workout);
+  btn.dataset.confirm = String(confirming);
+  btn.setAttribute('aria-label', confirming ? 'Confirm reset' : 'Reset');
+}
+
+byId('run-reset').addEventListener('click', () => {
+  clearTimeout(resetConfirmTimer);
+
+  if (byId('run-reset').dataset.confirm === 'true') {
+    openRunner(JSON.parse(startBtn.dataset.workout));
   } else {
-    btn.dataset.confirm = 'true';
-    btn.textContent = 'Sure?';
-    resetConfirmTimer = setTimeout(() => {
-      btn.dataset.confirm = 'false';
-      btn.textContent = 'Reset';
-    }, 3000);
+    setResetConfirm(true);
+    resetConfirmTimer = setTimeout(() => setResetConfirm(false), 3000);
   }
 });
 

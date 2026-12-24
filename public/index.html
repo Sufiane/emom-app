@@ -200,17 +200,7 @@
 
     <!-- Runner -->
     <section id="view-runner" class="view hidden" data-state="idle">
-      <button id="run-back" class="runner-chrome runner-chrome-back" aria-label="Back">
-        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="15 6 9 12 15 18"></polyline>
-        </svg>
-      </button>
-      <button id="run-rotate" class="runner-chrome runner-chrome-rotate hidden" aria-label="Rotate screen">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-        </svg>
-      </button>
+      <div id="run-flash" class="run-flash" aria-hidden="true"></div>
 
       <div class="runner-stack">
         <h1 id="run-name"></h1>
@@ -218,6 +208,7 @@
         <div id="run-time" class="big-time" role="button" tabindex="0" aria-label="Pause or resume timer" aria-live="polite" aria-atomic="true">00</div>
         <p id="run-total" class="muted" aria-live="polite"></p>
         <div id="run-progress" class="run-progress" aria-hidden="true"><div class="run-progress-fill"></div></div>
+        <p id="run-next" class="run-next" hidden></p>
         <p id="run-hint" class="run-hint muted" aria-hidden="true">Tap timer to pause</p>
       </div>
 
@@ -230,8 +221,26 @@
       </div>
 
       <div class="runner-actions">
+        <button id="run-back" class="run-side" aria-label="Back">
+          <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+        </button>
         <button id="run-start" class="run-start">Start</button>
-        <button id="run-reset" class="run-reset">Reset</button>
+        <button id="run-reset" class="run-side run-reset" aria-label="Reset">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span class="run-reset-label">Sure?</span>
+        </button>
+        <button id="run-rotate" class="run-side hidden" aria-label="Rotate screen">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="7" y="3" width="10" height="18" rx="2"></rect>
+            <path d="M3 9v6M21 9v6"></path>
+          </svg>
+        </button>
       </div>
     </section>
   </main>
